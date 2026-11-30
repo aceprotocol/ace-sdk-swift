@@ -16,7 +16,7 @@ One library product, `ACE`. No binary or chain dependencies (CryptoKit only).
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/aceprotocol/ace-sdk-swift.git", from: "1.0.1"),
+    .package(url: "https://github.com/aceprotocol/ace-sdk-swift.git", from: "1.1.0"),
 ],
 targets: [
     .target(name: "MyAgent", dependencies: [.product(name: "ACE", package: "ace-sdk-swift")]),
