@@ -541,9 +541,7 @@ public actor NetworkClient: PacketTransport {
     @discardableResult
     public func send(to aceId: String, type: String, body: [String: JSONValue], threadId: String? = nil) async throws -> OutboxEntry {
         guard isACEId(aceId), aceId != me else { throw ACEError(.invalidArgument, "to must be another ACE ID") }
-        guard let pin = try await peers.pinned(aceId), try validTheirPermit(aceId, pin) != nil else {
-            throw noValidPermit
-        }
+        guard try await permitFrom(aceId) != nil else { throw noValidPermit }
         if try await peers.agent(aceId) == nil { _ = try await agent(aceId) }
         let entry = try await outbox.enqueue(to: aceId, type: type, body: body, threadId: threadId)
         return try await outbox.deliver(entry.messageId, via: self)
@@ -626,8 +624,14 @@ public actor NetworkClient: PacketTransport {
     /// The one refusal of a message, whether no permit verifies here or the relay answers `not_permitted`.
     private var noValidPermit: ACEError { ACEError(.notPermitted, "no valid permit from this peer") }
 
-    /// The permit `aceId` issued to us, only while it verifies under its current KEL (a bearer credential, never presented
-    /// from a superseded key).
+    /// The permit `aceId` issued to us, only while it verifies under its current pin: the one `send` requires and presents.
+    /// Local only (nil without a pin). A permit here does not promise delivery: the peer's relay may still refuse (05 § Blocks).
+    public func permitFrom(_ aceId: String) async throws -> JSONValue? {
+        guard let pin = try await peers.pinned(aceId) else { return nil }
+        return try validTheirPermit(aceId, pin)
+    }
+
+    /// `permitFrom` under an already resolved `state` of `aceId` (a bearer credential, never presented from a superseded key).
     private func validTheirPermit(_ aceId: String, _ state: KelState) throws -> JSONValue? {
         guard let p = try admission.heldPermit(aceId) else { return nil }
         // `JSONValue?` explicitly: a bare `nil` here would be the JSON literal `null`, sent as a permit.

@@ -107,6 +107,20 @@ import Testing
         #expect(try await alice.network.outbox.entries().isEmpty)
     }
 
+    /// `permitFrom` is the permit `send` presents: held and live under the peer's pin, else nil (sdk-ts host-integration).
+    @Test func permitFromIsThePermitSendPresents() async throws {
+        let clock = TestClock(systemClock()), relay = FakeRelay(clock: clock.fn)
+        let alice = try await NetPeer.make(relay, clock: clock)
+        let bob = try await NetPeer.make(relay, clock: clock)
+        #expect(try await bob.network.permitFrom(alice.aceId) == nil)
+        let invitation = try await alice.network.createInvitation(peer: bob.aceId)
+        _ = try await bob.network.importInvitation(invitation)
+        #expect(try await bob.network.permitFrom(alice.aceId) == invitation.permit)
+        clock.now = invitation.permit["expiresAt"]!.intValue! + 1
+        #expect(try await bob.network.permitFrom(alice.aceId) == nil)
+        await expectCodeAsync(.notPermitted) { try await bob.network.send(to: alice.aceId, type: "ace:text:1", body: ["message": "x"]) }
+    }
+
     /// `createInvitation` (permit + own descriptor) lets one peer reach a `closed` agent; `importInvitation` pins the
     /// inviter and holds the permit but never admits it.
     @Test func invitationsReachAClosedAgent() async throws {
