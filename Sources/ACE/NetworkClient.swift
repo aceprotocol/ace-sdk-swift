@@ -325,7 +325,7 @@ public actor NetworkClient: PacketTransport {
         let (bundle, url, handle) = try await cardByHandle(target)
         let id = Self.aceId(of: bundle)
         // The descriptor first: it pins or advances the KEL (live), so the card verifies under the current KEL.
-        let agent = try await fetchAgent(id, routes: [url])
+        let agent = try await handleAgent(target, id, home: url)
         // The pin's own `kelLive`: a relay replaying an older revision confirms nothing (as `lookupCard`).
         return (agent, try await checkCard(bundle, resolved: (home: url, handle: handle), kelLive: try await peers.kelLive(id)))
     }
@@ -348,7 +348,7 @@ public actor NetworkClient: PacketTransport {
         }
         let (bundle, url, handle) = try await cardByHandle(target)
         let id = Self.aceId(of: bundle)
-        _ = try await fetchAgent(id, routes: [url])
+        _ = try await handleAgent(target, id, home: url)
         return try await checkCard(bundle, resolved: (home: url, handle: handle), kelLive: try await peers.kelLive(id))
     }
 
@@ -476,6 +476,17 @@ public actor NetworkClient: PacketTransport {
     /// revision (`stale_peer_binding`) is passed over like any other failing route.
     private func fetchAgent(_ aceId: String, routes: [String]) async throws -> VerifiedAgent {
         try await onRoutes(routes) { try await self.adoptFetched(try await $0.descriptor(aceId)) }
+    }
+
+    /// The descriptor of `id`, whose card record `target` resolved to at `home`. Its absence is still `unknown_peer`,
+    /// saying the identity exists: a card record outlives the descriptor of an endpoint offline past its lifetime.
+    private func handleAgent(_ target: String, _ id: String, home: String) async throws -> VerifiedAgent {
+        do {
+            return try await fetchAgent(id, routes: [home])
+        } catch let e as ACEError where e.code == .unknownPeer {
+            throw ACEError(.unknownPeer, "\(target) exists (card record at \(home)) but serves no live descriptor: its endpoint has not "
+                           + "been online since its descriptor expired; retry once it is", status: e.status, relayCode: e.relayCode)
+        }
     }
 
     /// Pin a fetched descriptor. An older revision refused under the same KEL never stands in for the cached one: that

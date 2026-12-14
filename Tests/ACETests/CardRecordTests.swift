@@ -135,6 +135,22 @@ private func expectRelayCode(_ relayCode: String, sourceLocation: SourceLocation
         await expectCodeAsync(.unknownPeer) { try await stub.handle("alice") }
     }
 
+    @Test func aHandleServedWithoutALiveDescriptorIsUnknownPeerThatSaysTheIdentityExists() async throws {
+        let clock = TestClock(systemClock()), relay = FakeRelay(clock: clock.fn)
+        let alice = try await peer(relay, clock, contact: .open, handle: "alice")
+        let bob = try await peer(relay, clock)
+        relay.dropAgent(alice.aceId) // Alice was offline past her descriptor's lifetime
+        let target = "@alice@\(relay.host)"
+        for look in [{ _ = try await bob.network.lookup(target) }, { _ = try await bob.network.lookupCard(target) }] as [() async throws -> Void] {
+            do {
+                try await look()
+                Issue.record("expected unknown_peer")
+            } catch let e as ACEError {
+                #expect(e.code == .unknownPeer && e.message.hasPrefix("\(target) exists (card record at \(relay.url)) but serves no live descriptor"), "\(e)")
+            }
+        }
+    }
+
     @Test func pinnedHandleMismatchIsInvalidAuthorization() async throws {
         let clock = TestClock(systemClock()), relay = FakeRelay(clock: clock.fn)
         let alice = try await peer(relay, clock, contact: .open, handle: "alice")
