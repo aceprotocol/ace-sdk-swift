@@ -34,6 +34,8 @@ public struct NetworkConfiguration: Sendable {
     /// Each authenticated receipt `(from, body, entry)`, with the Outbox entry it settled or updated (nil when it matched
     /// none).
     public var onReceipt: (@Sendable (String, [String: JSONValue], OutboxEntry?) async -> Void)?
+    /// Lifetime of published descriptors. Tests shorten it to model a peer whose implementation publishes short-lived ones.
+    var descriptorSeconds = ACELimits.defaultDescriptorSeconds
 
     public init(profiles: [ProfileManifest] = [.text], acceptProfiles: [String] = [], handle: String? = nil, card: AgentCard = AgentCard(),
                 pay: [String]? = nil, contact: Contact = .closed, listed: Bool = false,
@@ -211,7 +213,8 @@ public actor NetworkClient: PacketTransport {
             return old
         }
         let issuedAt = max(now, (old?.descriptor.issuedAt ?? -1) + 1)
-        let agent = try createPublishedAgent(identity: identity, claims: claims, now: issuedAt, allowLoopback: configuration.allowLoopbackRelays)
+        let agent = try createPublishedAgent(identity: identity, claims: claims, now: issuedAt, lifetime: configuration.descriptorSeconds,
+                                             allowLoopback: configuration.allowLoopbackRelays)
         try await post(agent)
         try store.checkedWrite("network/self.json", try agent.source.jsonData())
         return agent

@@ -23,11 +23,14 @@ import Testing
         await bob.network.close()
     }
 
-    /// 05 § Flow step 3: a held request (24 h) that outlived its source descriptor is still accepted.
+    /// 05 § Flow step 3: a held request (24 h) that outlived its source descriptor (Bob's implementation publishes
+    /// 24-hour descriptors) is still accepted.
     @Test func acceptRefreshesAnExpiredSourceWithTheRequesterPermit() async throws {
         let clock = TestClock(systemClock()), relay = FakeRelay(clock: clock.fn)
         let alice = try await NetPeer.make(relay, clock: clock)
-        let bob = try await NetPeer.make(relay, clock: clock, configuration: NetworkConfiguration())
+        var config = NetworkConfiguration()
+        config.descriptorSeconds = 86_400
+        let bob = try await NetPeer.make(relay, clock: clock, configuration: config)
         let first = try await bob.network.publish()
         clock.now = first.descriptor.expiresAt - 3601  // publish still reuses it (more than an hour left)
         try await bob.network.connect(alice.aceId, profile: "ace:text:1")

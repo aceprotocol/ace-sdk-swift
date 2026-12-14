@@ -56,8 +56,10 @@ public enum ACELimits {
     // SDK constants.
     /// The reference prekey rotation period.
     public static let prekeyRotationSeconds = 86_400
-    /// The reference descriptor lifetime (the default `lifetime`; at most `maxDescriptorSeconds`).
-    public static let defaultDescriptorSeconds = 86_400
+    /// The reference descriptor lifetime (the default `lifetime`): `maxDescriptorSeconds`, so an endpoint offline for days
+    /// stays reachable (its card verifies only under a live descriptor). Freshness does not depend on it: the prekey still
+    /// rotates every `prekeyRotationSeconds`, which republishes the descriptor at the next upkeep.
+    public static let defaultDescriptorSeconds = maxDescriptorSeconds
     public static let kemSeedSize = 32
     public static let kemPublicKeySize = 1216
     public static let kemCiphertextSize = 1120

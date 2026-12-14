@@ -350,7 +350,9 @@ private func expectRelayCode(_ relayCode: String, sourceLocation: SourceLocation
     @Test func acceptingARequestWhoseSourceExpiredPinsItsKelAsNotConfirmedLiveUntilADescriptorConfirmsIt() async throws {
         let clock = TestClock(systemClock()), relay = FakeRelay(clock: clock.fn)
         let alice = try await peer(relay, clock, contact: .open)
-        let bob = try await peer(relay, clock)
+        var config = NetworkConfiguration()
+        config.descriptorSeconds = 86_400 // Bob's implementation publishes 24-hour descriptors
+        let bob = try await NetPeer.make(relay, clock: clock, configuration: config)
         clock.now = try await bob.network.publish().descriptor.expiresAt - 3601
         try await bob.network.connect(alice.aceId, profile: ProfileManifest.text.id)
         _ = try await alice.network.pull()
